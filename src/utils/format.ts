@@ -121,6 +121,8 @@ export function expenseCategoryLabel(c: ExpenseCategory): string {
       return 'حراسة وإدارة';
     case 'deposit_refund':
       return 'رد تأمين لمستأجر';
+    case 'owner_payout':
+      return 'تسليم لأصحاب العمارة (تصفير خزينة)';
     case 'other':
       return 'مصروف آخر';
   }

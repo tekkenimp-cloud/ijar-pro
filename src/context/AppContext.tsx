@@ -22,6 +22,7 @@ import type {
   ActiveTab,
   AppSettings,
   BuildingRecord,
+  BuildingTreasurySummary,
   CashboxExpenseRecord,
   FullDataset,
   ReceiptVoucherRecord,
@@ -32,6 +33,7 @@ import type {
   UpdateInfo,
 } from '../types';
 import {
+  computeBuildingTreasuries,
   computeMonthlySummary,
   computeUnitBoard,
   getNextExpenseVoucherNumber,
@@ -54,6 +56,7 @@ interface AppContextValue {
   dataset: FullDataset;
   board: UnitBoardItem[];
   summary: MonthlySummaryMetrics;
+  buildingTreasuries: BuildingTreasurySummary[];
 
   isUnlocked: boolean;
   unlockApp: () => void;
@@ -117,6 +120,8 @@ interface AppContextValue {
   // Global Quick Modals
   activeVoucherPreview: ReceiptVoucherRecord | null;
   setActiveVoucherPreview: (v: ReceiptVoucherRecord | null) => void;
+  activeSettlementPreview: CashboxExpenseRecord | null;
+  setActiveSettlementPreview: (e: CashboxExpenseRecord | null) => void;
   quickCollectItem: UnitBoardItem | null;
   setQuickCollectItem: (item: UnitBoardItem | null) => void;
   activeTenantDrawerId: string | null;
@@ -164,6 +169,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [activeVoucherPreview, setActiveVoucherPreview] = useState<ReceiptVoucherRecord | null>(null);
+  const [activeSettlementPreview, setActiveSettlementPreview] = useState<CashboxExpenseRecord | null>(null);
   const [quickCollectItem, setQuickCollectItem] = useState<UnitBoardItem | null>(null);
   const [activeTenantDrawerId, setActiveTenantDrawerId] = useState<string | null>(null);
 
@@ -331,6 +337,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [board, dataset.receipt_vouchers, dataset.cashbox_expenses, selectedMonth]
   );
 
+  const buildingTreasuries = useMemo(
+    () =>
+      computeBuildingTreasuries(
+        dataset.buildings,
+        dataset.units,
+        dataset.tenants,
+        dataset.receipt_vouchers,
+        dataset.cashbox_expenses,
+        selectedMonth
+      ),
+    [
+      dataset.buildings,
+      dataset.units,
+      dataset.tenants,
+      dataset.receipt_vouchers,
+      dataset.cashbox_expenses,
+      selectedMonth,
+    ]
+  );
+
   // Mutations
   const saveSettings = useCallback(
     async (patch: Partial<AppSettings>) => {
@@ -355,6 +381,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rec: BuildingRecord = {
         id: existing?.id || input.id || crypto.randomUUID(),
         name: input.name.trim(),
+        owner_name: (input.owner_name ?? existing?.owner_name ?? '').trim(),
         address: (input.address ?? existing?.address ?? '').trim(),
         floors_count: Number(input.floors_count ?? existing?.floors_count ?? 1),
         notes: (input.notes ?? existing?.notes ?? '').trim(),
@@ -591,7 +618,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await putRecord('cashbox_expenses', rec, true);
       await reloadLocal();
       scheduleDebouncedSync();
-      showToast(`تم تسجيل سند صرف رقم #${rec.voucher_number}`);
+      showToast(
+        rec.category === 'owner_payout'
+          ? `تم تصفير/تسليم خزينة العمارة وإصدار سند #${rec.voucher_number}`
+          : `تم تسجيل سند صرف رقم #${rec.voucher_number}`
+      );
       return rec;
     },
     [dataset.cashbox_expenses, reloadLocal, scheduleDebouncedSync, showToast]
@@ -673,6 +704,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     dataset,
     board,
     summary,
+    buildingTreasuries,
     isUnlocked,
     unlockApp: () => setIsUnlocked(true),
     lockApp: () => setIsUnlocked(false),
@@ -709,6 +741,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     resetAllBusinessData,
     activeVoucherPreview,
     setActiveVoucherPreview,
+    activeSettlementPreview,
+    setActiveSettlementPreview,
     quickCollectItem,
     setQuickCollectItem,
     activeTenantDrawerId,

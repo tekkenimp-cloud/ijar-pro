@@ -10,6 +10,7 @@ export type ExpenseCategory =
   | 'cleaning'
   | 'guard'
   | 'deposit_refund'
+  | 'owner_payout'
   | 'other';
 
 export type RentPaymentStatus = 'paid' | 'partial' | 'unpaid' | 'vacant';
@@ -42,6 +43,7 @@ export interface AppSettings {
 export interface BuildingRecord {
   id: string;
   name: string;
+  owner_name: string;
   address: string;
   floors_count: number;
   notes: string;
@@ -174,4 +176,20 @@ export interface UnitBoardItem {
   totalArrears: number;
   unpaidMonthsCount: number;
   daysUntilCheckout: number | null;
+}
+
+export interface BuildingTreasurySummary {
+  buildingId: string | null;
+  buildingName: string;
+  ownerName: string;
+  totalIn: number;
+  totalExpenses: number;
+  totalOwnerPayouts: number;
+  currentBalance: number;
+  monthIn: number;
+  monthExpenses: number;
+  monthOwnerPayouts: number;
+  receiptCount: number;
+  lastSettlementDate: string | null;
+  lastSettlementAmount: number | null;
 }

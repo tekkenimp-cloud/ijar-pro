@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compareSemver } from '../services/updater';
 import type { BuildingRecord, CashboxExpenseRecord, ReceiptVoucherRecord, TenantRecord, UnitRecord } from '../types';
 import {
+  computeBuildingTreasuries,
   computeMonthlySummary,
   computeUnitBoard,
   getNextVoucherNumber,
@@ -12,7 +13,8 @@ import { amountToArabicWords, normalizeWhatsAppPhone } from './format';
 const NOW = '2026-12-25T10:00:00.000Z';
 
 const buildings: BuildingRecord[] = [
-  { id: 'b1', name: 'عمارة النخيل', address: 'طرابلس', floors_count: 3, notes: '', created_at: NOW, updated_at: NOW, deleted_at: null },
+  { id: 'b1', name: 'عمارة النخيل', owner_name: 'الحاج عبدالله', address: 'طرابلس', floors_count: 3, notes: '', created_at: NOW, updated_at: NOW, deleted_at: null },
+  { id: 'b2', name: 'محلات السراج', owner_name: 'شركة المنار', address: 'طرابلس', floors_count: 1, notes: '', created_at: NOW, updated_at: NOW, deleted_at: null },
 ];
 
 const units: UnitRecord[] = [
@@ -150,5 +152,50 @@ describe('Ijar Pro Rental & Cashbox Calculations', () => {
     expect(compareSemver('1.1.0', '1.0.0')).toBe(1);
     expect(compareSemver('v1.0.0', '1.0.0')).toBe(0);
     expect(compareSemver('1.0.0', '1.2.0')).toBe(-1);
+  });
+
+  it('computes independent treasuries per building and zeroes out a building treasury without affecting tenants or other buildings', () => {
+    const b2Voucher: ReceiptVoucherRecord = {
+      id: 'v-b2', voucher_number: 1006, tenant_id: null, unit_id: null, building_id: 'b2',
+      payer_name: 'محل 1', unit_label: 'محلات السراج - محل 1', voucher_type: 'rent',
+      rent_month: '2026-12', amount: 2500, payment_date: '2026-12-04', payment_method: 'cash',
+      received_by: 'الإدارة', notes: '', created_at: NOW, updated_at: NOW, deleted_at: null,
+    };
+
+    const before = computeBuildingTreasuries(buildings, units, tenants, [...vouchers, b2Voucher], expenses, '2026-12');
+    const trB1 = before.find((t) => t.buildingId === 'b1')!;
+    const trB2 = before.find((t) => t.buildingId === 'b2')!;
+
+    expect(trB1.totalIn).toBe(6300);
+    expect(trB1.totalExpenses).toBe(300);
+    expect(trB1.currentBalance).toBe(6000);
+    expect(trB2.currentBalance).toBe(2500);
+
+    // Zero out Building 1 by handing over its full 6000 balance to the building owners
+    const settlement: CashboxExpenseRecord = {
+      id: 'e-settle-b1', voucher_number: 2002, building_id: 'b1', unit_id: null, category: 'owner_payout',
+      description: 'تصفير خزينة عمارة النخيل', amount: 6000, expense_date: '2026-12-25',
+      payment_method: 'cash', paid_to: 'الحاج عبدالله', notes: '', created_at: NOW, updated_at: NOW, deleted_at: null,
+    };
+
+    const after = computeBuildingTreasuries(
+      buildings,
+      units,
+      tenants,
+      [...vouchers, b2Voucher],
+      [...expenses, settlement],
+      '2026-12'
+    );
+    const trB1After = after.find((t) => t.buildingId === 'b1')!;
+    const trB2After = after.find((t) => t.buildingId === 'b2')!;
+
+    expect(trB1After.currentBalance).toBe(0);
+    expect(trB1After.totalOwnerPayouts).toBe(6000);
+    expect(trB1After.lastSettlementDate).toBe('2026-12-25');
+    expect(trB2After.currentBalance).toBe(2500); // Building 2 completely untouched!
+
+    // Tenant 1 in Building 1 stays GREEN (paid) even after treasury reset!
+    const boardAfter = computeUnitBoard(buildings, units, tenants, [...vouchers, b2Voucher], '2026-12', '2026-12-25');
+    expect(boardAfter.find((b) => b.unit.id === 'u1')!.status).toBe('paid');
   });
 });

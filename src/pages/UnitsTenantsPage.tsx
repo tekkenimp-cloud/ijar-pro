@@ -44,6 +44,7 @@ export const UnitsTenantsPage: React.FC<UnitsTenantsPageProps> = ({
   // Building Form Modal
   const [buildingModal, setBuildingModal] = useState<{ open: boolean; editing?: BuildingRecord }>({ open: false });
   const [bName, setBName] = useState('');
+  const [bOwnerName, setBOwnerName] = useState('');
   const [bAddress, setBAddress] = useState('');
   const [bFloors, setBFloors] = useState('1');
   const [bNotes, setBNotes] = useState('');
@@ -101,6 +102,7 @@ export const UnitsTenantsPage: React.FC<UnitsTenantsPageProps> = ({
 
   const openBuildingForm = (b?: BuildingRecord) => {
     setBName(b?.name || '');
+    setBOwnerName(b?.owner_name || '');
     setBAddress(b?.address || '');
     setBFloors(String(b?.floors_count || 1));
     setBNotes(b?.notes || '');
@@ -153,6 +155,7 @@ export const UnitsTenantsPage: React.FC<UnitsTenantsPageProps> = ({
     await saveBuilding({
       id: buildingModal.editing?.id,
       name: bName,
+      owner_name: bOwnerName,
       address: bAddress,
       floors_count: Number.parseInt(bFloors, 10) || 1,
       notes: bNotes,
@@ -309,7 +312,8 @@ export const UnitsTenantsPage: React.FC<UnitsTenantsPageProps> = ({
                       <div className="min-w-0">
                         <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">{b.name}</h3>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {b.address || 'بدون عنوان'} • {bUnits.length} وحدة • {b.floors_count} طوابق
+                          {b.owner_name ? `المالك: ${b.owner_name} • ` : ''}
+                          {b.address || 'بدون عنوان'} • {bUnits.length} وحدة
                         </p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -567,6 +571,16 @@ export const UnitsTenantsPage: React.FC<UnitsTenantsPageProps> = ({
                 onChange={(e) => setBName(e.target.value)}
                 placeholder="مثال: عمارة النخيل أو محلات السراج"
                 className="w-full rounded-2xl bg-slate-50 dark:bg-surface-800 border border-slate-300 dark:border-slate-700 px-3.5 py-2.5 text-sm font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">اسم صاحب العمارة / المالك (للخزينة والتسليم)</label>
+              <input
+                type="text"
+                value={bOwnerName}
+                onChange={(e) => setBOwnerName(e.target.value)}
+                placeholder="مثال: الحاج عبدالله أو ورثة..."
+                className="w-full rounded-2xl bg-slate-50 dark:bg-surface-800 border border-slate-300 dark:border-slate-700 px-3.5 py-2.5 text-sm font-semibold"
               />
             </div>
             <div className="grid grid-cols-3 gap-2.5">

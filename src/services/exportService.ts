@@ -3,7 +3,12 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { toPng } from 'html-to-image';
 import * as XLSX from 'xlsx';
-import type { CashboxExpenseRecord, ReceiptVoucherRecord, UnitBoardItem } from '../types';
+import type {
+  BuildingTreasurySummary,
+  CashboxExpenseRecord,
+  ReceiptVoucherRecord,
+  UnitBoardItem,
+} from '../types';
 import {
   expenseCategoryLabel,
   formatMonthArabic,
@@ -17,7 +22,8 @@ export async function exportRentBoardToExcel(
   vouchers: ReceiptVoucherRecord[],
   expenses: CashboxExpenseRecord[],
   selectedMonth: string,
-  officeName: string
+  officeName: string,
+  treasuries: BuildingTreasurySummary[] = []
 ): Promise<void> {
   const wb = XLSX.utils.book_new();
 
@@ -81,7 +87,22 @@ export async function exportRentBoardToExcel(
       'ملاحظات': e.notes || '',
     }));
   const wsExpenses = XLSX.utils.json_to_sheet(expRows);
-  XLSX.utils.book_append_sheet(wb, wsExpenses, 'مصروفات الصندوق');
+  XLSX.utils.book_append_sheet(wb, wsExpenses, 'المصروفات والتسليمات');
+
+  // Sheet 4: Independent Building Treasuries
+  if (treasuries.length > 0) {
+    const trRows = treasuries.map((t) => ({
+      'خزينة العمارة': t.buildingName,
+      'صاحب العمارة': t.ownerName || '—',
+      'إجمالي الإيجارات المقبوضة': t.totalIn,
+      'إجمالي المصروفات': t.totalExpenses,
+      'ما تم تسليمه للمالك (تصفير)': t.totalOwnerPayouts,
+      'الرصيد الحالي في الخزينة': t.currentBalance,
+      'تاريخ آخر تصفير': t.lastSettlementDate || '—',
+    }));
+    const wsTreasuries = XLSX.utils.json_to_sheet(trRows);
+    XLSX.utils.book_append_sheet(wb, wsTreasuries, 'خزائن العمارات');
+  }
 
   const safeOffice = officeName.replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_');
   const filename = `${safeOffice}_${selectedMonth}.xlsx`;

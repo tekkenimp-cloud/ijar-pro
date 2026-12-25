@@ -27,6 +27,7 @@ export function buildDemoRentalData(): {
     {
       id: b1Id,
       name: 'عمارة النخيل السكنية',
+      owner_name: 'الحاج عبدالله الورفلي',
       address: 'طرابلس - حي الأندلس',
       floors_count: 3,
       notes: 'عمارة سكنية عائلية مع مصعد وموقف سيارات',
@@ -37,6 +38,7 @@ export function buildDemoRentalData(): {
     {
       id: b2Id,
       name: 'محلات الشارع التجاري',
+      owner_name: 'ورثة الحاج سالم المبروك',
       address: 'طرابلس - طريق المطار',
       floors_count: 1,
       notes: 'محلات تجارية على الواجهة الرئيسية',

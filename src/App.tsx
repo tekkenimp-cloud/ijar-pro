@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { PinScreen } from './components/PinScreen';
 import { QuickCollectModal } from './components/QuickCollectModal';
 import { ReceiptVoucherModal } from './components/ReceiptVoucherModal';
+import { SettlementVoucherModal } from './components/SettlementVoucherModal';
 import { TenantDrawer } from './components/TenantDrawer';
 import { ToastContainer } from './components/ToastContainer';
 import { UpdateModal } from './components/UpdateModal';
@@ -61,6 +62,7 @@ export default function App() {
       {/* Global Overlays */}
       <QuickCollectModal />
       <ReceiptVoucherModal />
+      <SettlementVoucherModal />
       <TenantDrawer />
       <UpdateModal />
       <ToastContainer />

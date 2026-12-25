@@ -21,7 +21,7 @@ const TABLE_SCHEMAS: Record<string, readonly string[]> = {
     'pin_hash',
     'updated_at',
   ],
-  buildings: ['id', 'name', 'address', 'floors_count', 'notes', 'created_at', 'updated_at', 'deleted_at'],
+  buildings: ['id', 'name', 'owner_name', 'address', 'floors_count', 'notes', 'created_at', 'updated_at', 'deleted_at'],
   units: [
     'id',
     'building_id',

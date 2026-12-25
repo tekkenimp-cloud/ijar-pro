@@ -1,5 +1,6 @@
 import type {
   BuildingRecord,
+  BuildingTreasurySummary,
   CashboxExpenseRecord,
   ReceiptVoucherRecord,
   TenantMonthLedgerRow,
@@ -275,4 +276,148 @@ export function getNextVoucherNumber(vouchers: ReceiptVoucherRecord[], startAt =
 export function getNextExpenseVoucherNumber(expenses: CashboxExpenseRecord[], startAt = 2001): number {
   const maxNum = expenses.reduce((m, e) => Math.max(m, Number(e.voucher_number || 0)), startAt - 1);
   return maxNum + 1;
+}
+
+export function resolveVoucherBuildingId(
+  v: ReceiptVoucherRecord,
+  unitsById: Map<string, UnitRecord>,
+  tenantsById: Map<string, TenantRecord>
+): string | null {
+  if (v.building_id) return v.building_id;
+  if (v.unit_id) {
+    const u = unitsById.get(v.unit_id);
+    if (u?.building_id) return u.building_id;
+  }
+  if (v.tenant_id) {
+    const t = tenantsById.get(v.tenant_id);
+    if (t) {
+      const u = unitsById.get(t.unit_id);
+      if (u?.building_id) return u.building_id;
+    }
+  }
+  return null;
+}
+
+export function resolveExpenseBuildingId(
+  e: CashboxExpenseRecord,
+  unitsById: Map<string, UnitRecord>
+): string | null {
+  if (e.building_id) return e.building_id;
+  if (e.unit_id) {
+    const u = unitsById.get(e.unit_id);
+    if (u?.building_id) return u.building_id;
+  }
+  return null;
+}
+
+/**
+ * Computes an independent cashbox/treasury balance per building,
+ * plus an optional "الصندوق العام" entry for unassigned transactions.
+ * Zeroing out a building treasury records an `owner_payout` settlement voucher,
+ * keeping all tenant rent statuses intact (green) and preserving full audit history.
+ */
+export function computeBuildingTreasuries(
+  buildings: BuildingRecord[],
+  units: UnitRecord[],
+  tenants: TenantRecord[],
+  vouchers: ReceiptVoucherRecord[],
+  expenses: CashboxExpenseRecord[],
+  selectedMonth: string
+): BuildingTreasurySummary[] {
+  const activeBuildings = buildings.filter(isActiveRecord);
+  const unitsById = new Map(units.map((u) => [u.id, u]));
+  const tenantsById = new Map(tenants.map((t) => [t.id, t]));
+  const activeBuildingIds = new Set(activeBuildings.map((b) => b.id));
+
+  const activeVouchers = vouchers.filter(isActiveRecord);
+  const activeExpenses = expenses.filter(isActiveRecord);
+
+  const buckets = new Map<string, BuildingTreasurySummary>();
+
+  for (const b of activeBuildings) {
+    buckets.set(b.id, {
+      buildingId: b.id,
+      buildingName: b.name,
+      ownerName: b.owner_name || '',
+      totalIn: 0,
+      totalExpenses: 0,
+      totalOwnerPayouts: 0,
+      currentBalance: 0,
+      monthIn: 0,
+      monthExpenses: 0,
+      monthOwnerPayouts: 0,
+      receiptCount: 0,
+      lastSettlementDate: null,
+      lastSettlementAmount: null,
+    });
+  }
+
+  const ensureGeneral = (): BuildingTreasurySummary => {
+    let gen = buckets.get('__general__');
+    if (!gen) {
+      gen = {
+        buildingId: null,
+        buildingName: 'الصندوق العام (غير مرتبط بعمارة)',
+        ownerName: '',
+        totalIn: 0,
+        totalExpenses: 0,
+        totalOwnerPayouts: 0,
+        currentBalance: 0,
+        monthIn: 0,
+        monthExpenses: 0,
+        monthOwnerPayouts: 0,
+        receiptCount: 0,
+        lastSettlementDate: null,
+        lastSettlementAmount: null,
+      };
+      buckets.set('__general__', gen);
+    }
+    return gen;
+  };
+
+  for (const v of activeVouchers) {
+    const resolvedId = resolveVoucherBuildingId(v, unitsById, tenantsById);
+    const target = resolvedId && activeBuildingIds.has(resolvedId) ? buckets.get(resolvedId)! : ensureGeneral();
+    const amt = Number(v.amount || 0);
+    target.totalIn += amt;
+    target.receiptCount += 1;
+    if (v.payment_date.slice(0, 7) === selectedMonth) {
+      target.monthIn += amt;
+    }
+  }
+
+  const sortedExpenses = [...activeExpenses].sort(
+    (a, b) => b.expense_date.localeCompare(a.expense_date) || b.voucher_number - a.voucher_number
+  );
+
+  for (const e of sortedExpenses) {
+    const resolvedId = resolveExpenseBuildingId(e, unitsById);
+    const target = resolvedId && activeBuildingIds.has(resolvedId) ? buckets.get(resolvedId)! : ensureGeneral();
+    const amt = Number(e.amount || 0);
+    const isMonth = e.expense_date.slice(0, 7) === selectedMonth;
+    if (e.category === 'owner_payout') {
+      target.totalOwnerPayouts += amt;
+      if (isMonth) target.monthOwnerPayouts += amt;
+      if (!target.lastSettlementDate) {
+        target.lastSettlementDate = e.expense_date;
+        target.lastSettlementAmount = amt;
+      }
+    } else {
+      target.totalExpenses += amt;
+      if (isMonth) target.monthExpenses += amt;
+    }
+  }
+
+  const list = Array.from(buckets.values()).map((t) => ({
+    ...t,
+    totalIn: Math.round(t.totalIn * 100) / 100,
+    totalExpenses: Math.round(t.totalExpenses * 100) / 100,
+    totalOwnerPayouts: Math.round(t.totalOwnerPayouts * 100) / 100,
+    monthIn: Math.round(t.monthIn * 100) / 100,
+    monthExpenses: Math.round(t.monthExpenses * 100) / 100,
+    monthOwnerPayouts: Math.round(t.monthOwnerPayouts * 100) / 100,
+    currentBalance: Math.round((t.totalIn - t.totalExpenses - t.totalOwnerPayouts) * 100) / 100,
+  }));
+
+  return list;
 }

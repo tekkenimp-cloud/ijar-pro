@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 export const GITHUB_REPO_OWNER =
   (import.meta.env.VITE_GITHUB_OWNER as string | undefined)?.trim() || 'tekkenimp-cloud';

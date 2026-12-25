@@ -24,6 +24,7 @@ export const ReportsPage: React.FC = () => {
     dataset,
     board,
     summary,
+    buildingTreasuries,
     selectedMonth,
     setQuickCollectItem,
     setActiveTenantDrawerId,
@@ -100,7 +101,8 @@ export const ReportsPage: React.FC = () => {
         dataset.receipt_vouchers,
         dataset.cashbox_expenses,
         selectedMonth,
-        dataset.settings.office_name
+        dataset.settings.office_name,
+        buildingTreasuries
       );
       showToast('تم تصدير تقرير Excel الشامل بنجاح');
     } catch {
