@@ -79,9 +79,10 @@ run(`${gradlew} assembleRelease`, { cwd: path.join(root, 'android'), env: gradle
 const apkSrc = path.join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 const apkOut = path.join(root, `Ijar-Pro-v${newVersion}.apk`);
 fs.copyFileSync(apkSrc, apkOut);
+fs.copyFileSync(apkSrc, path.join(root, 'dist', 'Ijar-Pro.apk'));
 
-// 7. Deploy updated Worker + PWA to Cloudflare Account 2
-run('npx wrangler deploy --profile account2');
+// 7. Deploy updated PWA + API + APK download to Cloudflare Pages (Account 2)
+run('npx wrangler pages deploy dist --project-name=ijar-pro --branch=main --profile account2 --commit-dirty=true');
 
 // 8. Commit version bump, push & publish GitHub Release with signed APK attached
 run('git add package.json src/config/version.ts wrangler.jsonc android/app/build.gradle');

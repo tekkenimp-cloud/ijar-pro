@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 
 const envBase = (import.meta.env.VITE_API_BASE as string | undefined)?.trim().replace(/\/+$/, '') || '';
-const PROD_ORIGIN = 'https://ijar-pro.anwraldaly39.workers.dev';
+const PROD_ORIGIN = 'https://ijar-pro.pages.dev';
 const CUSTOM_URL_KEY = 'ijar_pro_api_base_override';
 
 export function getSavedApiBaseOverride(): string {
